@@ -3,7 +3,7 @@ import cv2
 from image_stitching import ImageStitcher
 
 # 图像文件夹
-image_folder = "./sorted_images-1/"
+image_folder = "./sorted_images/"
 output_folder = "./output/"
 # 获取所有图像文件（按文件名排序）
 image_files = sorted([
