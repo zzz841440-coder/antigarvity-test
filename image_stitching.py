@@ -65,6 +65,14 @@ class StitchingConfig:
     图像拼接算法配置参数
 
     对应论文：4.3节的参数设置
+    
+    使用方式:
+        # 方式1：使用预设
+        config = StitchingConfig.get_preset('high_precision')
+        
+        # 方式2：手动调整
+        config = StitchingConfig()
+        config.MATCH_RATIO_THRESHOLD = 0.7
     """
 
     # SIFT特征检测参数
@@ -95,6 +103,101 @@ class StitchingConfig:
     # 全景图裁剪参数
     CROP_BLACK_BORDER = True  # 是否裁剪黑边
     BLACK_THRESHOLD = 10  # 判断黑边的阈值
+
+    @classmethod
+    def get_preset(cls, preset_name: str) -> 'StitchingConfig':
+        """
+        获取预设配置
+        
+        可用预设:
+            - 'default': 默认配置，适合大多数场景
+            - 'low_overlap': 图像重叠区域较小（约20-30%重叠）
+            - 'high_precision': 高精度对齐，适合解决重影、错位问题
+            - 'fast': 快速模式，牺牲精度换速度
+            - 'noisy': 图像噪声较大
+            - 'tunnel': 隧道/走廊场景专用（纹理重复）
+        
+        Args:
+            preset_name: 预设名称
+            
+        Returns:
+            配置好的 StitchingConfig 实例
+        """
+        config = cls()
+        
+        presets = {
+            'default': {},  # 使用默认值
+            
+            'low_overlap': {
+                # 放宽匹配条件，适应少量重叠
+                'MATCH_RATIO_THRESHOLD': 0.8,
+                'MIN_MATCH_COUNT': 8,
+                'RANSAC_REPROJ_THRESHOLD': 8.0,
+                'RANSAC_MAX_ITERS': 3000,
+            },
+            
+            'high_precision': {
+                # 严格匹配，减少错误配对
+                'MATCH_RATIO_THRESHOLD': 0.65,
+                'RANSAC_REPROJ_THRESHOLD': 3.0,
+                'RANSAC_MAX_ITERS': 5000,
+                'RANSAC_CONFIDENCE': 0.999,
+            },
+            
+            'fast': {
+                # 限制特征点数量，加速处理
+                'SIFT_N_FEATURES': 5000,
+                'MATCH_RATIO_THRESHOLD': 0.8,
+                'RANSAC_MAX_ITERS': 1000,
+                'RANSAC_CONFIDENCE': 0.99,
+                'USE_DENOISING': False,
+            },
+            
+            'noisy': {
+                # 启用去噪，严格筛选匹配点
+                'USE_DENOISING': True,
+                'DENOISING_STRENGTH': 15,
+                'MATCH_RATIO_THRESHOLD': 0.7,
+                'RANSAC_REPROJ_THRESHOLD': 3.0,
+            },
+            
+            'tunnel': {
+                # 隧道/走廊场景：纹理重复多，需要更严格的匹配
+                'MATCH_RATIO_THRESHOLD': 0.6,
+                'MIN_MATCH_COUNT': 20,
+                'RANSAC_REPROJ_THRESHOLD': 3.0,
+                'RANSAC_MAX_ITERS': 5000,
+                'RANSAC_CONFIDENCE': 0.999,
+                'USE_DENOISING': True,
+            },
+        }
+        
+        if preset_name not in presets:
+            available = ', '.join(presets.keys())
+            raise ValueError(f"未知预设 '{preset_name}'，可用预设: {available}")
+        
+        # 应用预设参数
+        for key, value in presets[preset_name].items():
+            setattr(config, key, value)
+        
+        logger.info(f"使用预设配置: {preset_name}")
+        return config
+    
+    @classmethod
+    def list_presets(cls) -> None:
+        """打印所有可用预设及其说明"""
+        print("=" * 60)
+        print("可用配置预设")
+        print("=" * 60)
+        print("  default       : 默认配置，适合大多数场景")
+        print("  low_overlap   : 图像重叠区域较小（约20-30%重叠）")
+        print("  high_precision: 高精度对齐，解决重影/错位")
+        print("  fast          : 快速模式，牺牲精度换速度")
+        print("  noisy         : 图像噪声较大")
+        print("  tunnel        : 隧道/走廊场景（纹理重复）")
+        print("=" * 60)
+        print("使用方式: config = StitchingConfig.get_preset('預設名')")
+        print("=" * 60)
 
 
 # ============================================================================
@@ -438,6 +541,16 @@ def warp_and_blend(img1: np.ndarray,
     # 应用透视变换和平移
     output_size = (x_max - x_min, y_max - y_min)
 
+    # 安全检查：防止输出图像过大导致内存溢出
+    # 如果输出面积超过输入面积和的10倍，或者单边超过30000像素，则认为是异常的单应性矩阵
+    input_area = w1 * h1 + w2 * h2
+    output_area = output_size[0] * output_size[1]
+    
+    if output_area > 10 * input_area or output_size[0] > 30000 or output_size[1] > 30000:
+        logger.error(f"警告：计算出的输出图像尺寸过大 ({output_size[0]}x{output_size[1]})")
+        logger.error("这通常是由于特征匹配错误导致单应性矩阵异常")
+        return None
+
     # 变换img1
     img1_warped = cv2.warpPerspective(
         img1,
@@ -690,6 +803,10 @@ class ImageStitcher:
         logger.info("Step 4/4: 图像变换与融合")
         panorama = warp_and_blend(img1, img2, H, self.config)
 
+        if panorama is None:
+            logger.error("图像变换与融合失败（可能是单应性矩阵异常导致）")
+            return None
+
         # 注意：不在这里裁剪黑边，等所有图像拼接完成后再统一裁剪
         logger.info(f"拼接完成！输出尺寸: {panorama.shape}")
 
@@ -753,20 +870,32 @@ class ImageStitcher:
 
     def visualize_matches(self,
                          img1: np.ndarray,
-                         img2: np.ndarray) -> Optional[np.ndarray]:
+                         img2: np.ndarray,
+                         max_matches: int = 200) -> Optional[np.ndarray]:
         """
         可视化特征匹配结果（用于调试）
 
         Args:
             img1: 第一幅图像
             img2: 第二幅图像
+            max_matches: 最大显示匹配点数量
 
         Returns:
             可视化图像
         """
+        # 转灰度图进行特征检测
+        if len(img1.shape) == 3:
+            gray1 = cv2.cvtColor(img1, cv2.COLOR_BGR2GRAY)
+        else:
+            gray1 = img1
+        if len(img2.shape) == 3:
+            gray2 = cv2.cvtColor(img2, cv2.COLOR_BGR2GRAY)
+        else:
+            gray2 = img2
+
         # 特征检测
-        kp1, desc1 = self.detector.detect_and_compute(img1)
-        kp2, desc2 = self.detector.detect_and_compute(img2)
+        kp1, desc1 = self.detector.detect_and_compute(gray1)
+        kp2, desc2 = self.detector.detect_and_compute(gray2)
 
         if desc1 is None or desc2 is None:
             return None
@@ -777,12 +906,33 @@ class ImageStitcher:
         if len(matches) == 0:
             return None
 
-        # 绘制匹配结果
+        # 使用RANSAC筛选内点（方向一致的匹配）
+        src_pts = np.float32([kp1[m.queryIdx].pt for m in matches]).reshape(-1, 1, 2)
+        dst_pts = np.float32([kp2[m.trainIdx].pt for m in matches]).reshape(-1, 1, 2)
+        
+        H, mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 5.0)
+        
+        if mask is not None:
+            # 只保留内点（方向一致的匹配）
+            inlier_matches = [m for m, msk in zip(matches, mask.ravel()) if msk == 1]
+        else:
+            inlier_matches = matches
+        
+        # 限制显示数量（保留最优质的前N个）
+        # 按匹配距离排序，距离越小越好
+        inlier_matches = sorted(inlier_matches, key=lambda x: x.distance)
+        display_matches = inlier_matches[:max_matches]
+        
+        logger.info(f"可视化: 显示 {len(display_matches)}/{len(matches)} 个匹配点 (筛选后内点: {len(inlier_matches)})")
+
+        # 绘制匹配结果 - 统一绿色
         img_matches = cv2.drawMatches(
             img1, kp1,
             img2, kp2,
-            matches,
+            display_matches,
             None,
+            matchColor=(0, 255, 0),  # 绿色连线
+            singlePointColor=(0, 255, 0),  # 绿色特征点
             flags=cv2.DrawMatchesFlags_NOT_DRAW_SINGLE_POINTS
         )
 

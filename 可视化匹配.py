@@ -2,10 +2,10 @@ import cv2
 from image_stitching import ImageStitcher
 
 stitcher = ImageStitcher()
-path="tunnel_images"
+path = "./sorted_images-1/"
 # 读取两幅图像
-img1 = cv2.imread(path+"1.jpg")
-img2 = cv2.imread(path+"2.jpg")
+img1 = cv2.imread(path + "1.jpg")
+img2 = cv2.imread(path + "2.jpg")
 
 # 可视化匹配结果
 vis_img = stitcher.visualize_matches(img1, img2)
