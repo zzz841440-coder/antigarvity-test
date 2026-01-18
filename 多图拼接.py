@@ -24,7 +24,7 @@ if result is not None:
     # 确保输出文件夹存在
     os.makedirs(output_folder, exist_ok=True)
     
-    output_path = os.path.join(output_folder, "panorama.jpg")
+    output_path = os.path.join(output_folder, "panorama-doorway.jpg")
     success = cv2.imwrite(output_path, result)
     
     if success:
