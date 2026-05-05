@@ -100,6 +100,12 @@ class StitchingConfig:
     DENOISING_STRENGTH = 10  # 去噪强度
     USE_HISTOGRAM_EQUALIZATION = False  # 是否使用直方图均衡化
 
+    # 矫正模块开关
+    USE_CORRECTION = False  # 是否在拼接前运行矫正模块1
+    CORRECTION_METHOD = "feature"  # 透视矫正方法: "feature" 或 "aruco"
+    CORRECTION_OUTPUT_DIR = ""  # 矫正后图片输出目录（空则自动生成临时目录）
+    CORRECTION_MAX_WIDTH = 1200  # 矫正后图片缩放最大宽度（矫正产出尺寸很大，需缩小后再拼接）
+
     # 全景图裁剪参数
     CROP_BLACK_BORDER = True  # 是否裁剪黑边
     BLACK_THRESHOLD = 10  # 判断黑边的阈值
@@ -244,6 +250,21 @@ def preprocess_image(image: np.ndarray,
     return gray
 
 
+def imread_chinese(path: str) -> np.ndarray:
+    """
+    读取支持中文路径的图像（Windows兼容）
+
+    Args:
+        path: 图像文件路径
+
+    Returns:
+        图像数组
+    """
+    img_array = np.fromfile(path, dtype=np.uint8)
+    img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+    return img
+
+
 def load_images(image_paths: List[str],
                config: StitchingConfig = None) -> List[np.ndarray]:
     """
@@ -261,8 +282,8 @@ def load_images(image_paths: List[str],
 
     images = []
     for i, path in enumerate(image_paths):
-        # 读取图像（保持彩色）
-        img = cv2.imread(path)
+        # 读取图像（保持彩色）- 支持中文路径
+        img = imread_chinese(path)
         if img is None:
             logger.error(f"无法读取图像: {path}")
             continue
@@ -837,6 +858,68 @@ class ImageStitcher:
         logger.info("="*60)
         logger.info(f"开始拼接 {len(image_paths)} 幅图像")
         logger.info("="*60)
+
+        # ---------- 矫正模块1 开关 ----------
+        if self.config.USE_CORRECTION:
+            try:
+                from correction_module1 import correct_images, check_correction_available
+            except ImportError:
+                logger.error("矫正模块1导入失败，请确认 correction_module1.py 存在")
+                return None
+
+            available, msg = check_correction_available()
+            if not available:
+                logger.error("矫正模块1不可用: %s", msg)
+                return None
+
+            logger.info("[矫正模块1] 开启，正在矫正输入图片...")
+            import tempfile
+            correction_output = self.config.CORRECTION_OUTPUT_DIR or tempfile.mkdtemp(
+                prefix="corrected_"
+            )
+            corrected_paths = correct_images(
+                input_dir=str(Path(image_paths[0]).parent),
+                output_dir=correction_output,
+                method=self.config.CORRECTION_METHOD,
+            )
+            if not corrected_paths:
+                logger.error("矫正模块1: 所有图片矫正失败")
+                return None
+            # 按原始顺序重排矫正后路径
+            name_to_corrected = {Path(p).name: p for p in corrected_paths}
+            image_paths = [
+                name_to_corrected.get(Path(p).name, p) for p in image_paths
+            ]
+            # 过滤掉未矫正成功的
+            image_paths = [p for p in image_paths if os.path.exists(p)]
+
+            # 矫正后图片通常尺寸很大，需要缩放后再拼接
+            max_w = self.config.CORRECTION_MAX_WIDTH
+            if max_w > 0:
+                resized_dir = os.path.join(
+                    os.path.dirname(image_paths[0]), "_resized"
+                )
+                os.makedirs(resized_dir, exist_ok=True)
+                new_paths = []
+                for p in image_paths:
+                    img_tmp = imread_chinese(p)
+                    if img_tmp is not None and img_tmp.shape[1] > max_w:
+                        scale = max_w / img_tmp.shape[1]
+                        img_tmp = cv2.resize(
+                            img_tmp, (max_w, int(img_tmp.shape[0] * scale)),
+                            interpolation=cv2.INTER_AREA
+                        )
+                    rp = os.path.join(resized_dir, os.path.basename(p))
+                    cv2.imwrite(rp, img_tmp)
+                    new_paths.append(rp)
+                image_paths = new_paths
+                logger.info("[矫正模块1] 缩放至最大宽度 %d px", max_w)
+
+            logger.info("[矫正模块1] 矫正完成，继续拼接 %d 张图片", len(image_paths))
+            if len(image_paths) < 2:
+                logger.error("矫正后可用图片不足2张")
+                return None
+        # ---------- 矫正模块1 开关结束 ----------
 
         # 加载所有图像
         images = load_images(image_paths, self.config)
