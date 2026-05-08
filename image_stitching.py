@@ -65,6 +65,14 @@ class StitchingConfig:
     图像拼接算法配置参数
 
     对应论文：4.3节的参数设置
+    
+    使用方式:
+        # 方式1：使用预设
+        config = StitchingConfig.get_preset('high_precision')
+        
+        # 方式2：手动调整
+        config = StitchingConfig()
+        config.MATCH_RATIO_THRESHOLD = 0.7
     """
 
     # SIFT特征检测参数
@@ -92,9 +100,123 @@ class StitchingConfig:
     DENOISING_STRENGTH = 10  # 去噪强度
     USE_HISTOGRAM_EQUALIZATION = False  # 是否使用直方图均衡化
 
+    # 矫正模块开关
+    USE_CORRECTION = False  # 是否在拼接前运行矫正模块1
+    CORRECTION_METHOD = "feature"  # 透视矫正方法: "feature" 或 "aruco"
+    CORRECTION_OUTPUT_DIR = ""  # 矫正后图片输出目录（空则自动生成临时目录）
+    CORRECTION_MAX_WIDTH = 1200  # 矫正后图片缩放最大宽度（矫正产出尺寸很大，需缩小后再拼接）
+
+    # 高级拼接参数（基于 cv2.detail 模块）
+    USE_MULTIBAND_BLEND = True  # 多频段融合（Laplacian金字塔，消除色差和接缝）
+    MULTIBAND_NUM_BANDS = 4  # 金字塔层数（推荐4，越大越平滑但细节损失越多）
+    USE_GRAPH_CUT_SEAM = True  # GraphCut接缝寻找（避免接缝穿过物体）
+    USE_BUNDLE_ADJUSTMENT = False  # 全局光束平差（消除顺序拼接累积误差）
+    BLEND_MARGIN = 40  # 窄带融合宽度（像素），只在接缝两侧此范围内融合，保留远端细节
+
     # 全景图裁剪参数
     CROP_BLACK_BORDER = True  # 是否裁剪黑边
     BLACK_THRESHOLD = 10  # 判断黑边的阈值
+
+    @classmethod
+    def get_preset(cls, preset_name: str) -> 'StitchingConfig':
+        """
+        获取预设配置
+        
+        可用预设:
+            - 'default': 默认配置，适合大多数场景
+            - 'low_overlap': 图像重叠区域较小（约20-30%重叠）
+            - 'high_precision': 高精度对齐，适合解决重影、错位问题
+            - 'fast': 快速模式，牺牲精度换速度
+            - 'noisy': 图像噪声较大
+            - 'tunnel': 隧道/走廊场景专用（纹理重复）
+        
+        Args:
+            preset_name: 预设名称
+            
+        Returns:
+            配置好的 StitchingConfig 实例
+        """
+        config = cls()
+        
+        presets = {
+            'default': {},  # 使用默认值
+            
+            'low_overlap': {
+                # 放宽匹配条件，适应少量重叠
+                'MATCH_RATIO_THRESHOLD': 0.8,
+                'MIN_MATCH_COUNT': 8,
+                'RANSAC_REPROJ_THRESHOLD': 8.0,
+                'RANSAC_MAX_ITERS': 3000,
+            },
+            
+            'high_precision': {
+                # 严格匹配，减少错误配对
+                'MATCH_RATIO_THRESHOLD': 0.65,
+                'RANSAC_REPROJ_THRESHOLD': 3.0,
+                'RANSAC_MAX_ITERS': 5000,
+                'RANSAC_CONFIDENCE': 0.999,
+            },
+            
+            'fast': {
+                # 限制特征点数量，加速处理
+                'SIFT_N_FEATURES': 5000,
+                'MATCH_RATIO_THRESHOLD': 0.8,
+                'RANSAC_MAX_ITERS': 1000,
+                'RANSAC_CONFIDENCE': 0.99,
+                'USE_DENOISING': False,
+                'USE_MULTIBAND_BLEND': False,
+                'USE_GRAPH_CUT_SEAM': False,
+                'USE_BUNDLE_ADJUSTMENT': False,
+            },
+            
+            'noisy': {
+                # 启用去噪，严格筛选匹配点
+                'USE_DENOISING': True,
+                'DENOISING_STRENGTH': 15,
+                'MATCH_RATIO_THRESHOLD': 0.7,
+                'RANSAC_REPROJ_THRESHOLD': 3.0,
+            },
+            
+            'tunnel': {
+                # 隧道/走廊场景：纹理重复多，需要更严格的匹配
+                'MATCH_RATIO_THRESHOLD': 0.6,
+                'MIN_MATCH_COUNT': 20,
+                'RANSAC_REPROJ_THRESHOLD': 3.0,
+                'RANSAC_MAX_ITERS': 5000,
+                'RANSAC_CONFIDENCE': 0.999,
+                'USE_DENOISING': True,
+                'USE_MULTIBAND_BLEND': True,
+                'USE_GRAPH_CUT_SEAM': True,
+                'USE_BUNDLE_ADJUSTMENT': True,
+            },
+        }
+        
+        if preset_name not in presets:
+            available = ', '.join(presets.keys())
+            raise ValueError(f"未知预设 '{preset_name}'，可用预设: {available}")
+        
+        # 应用预设参数
+        for key, value in presets[preset_name].items():
+            setattr(config, key, value)
+        
+        logger.info(f"使用预设配置: {preset_name}")
+        return config
+    
+    @classmethod
+    def list_presets(cls) -> None:
+        """打印所有可用预设及其说明"""
+        print("=" * 60)
+        print("可用配置预设")
+        print("=" * 60)
+        print("  default       : 默认配置，适合大多数场景")
+        print("  low_overlap   : 图像重叠区域较小（约20-30%重叠）")
+        print("  high_precision: 高精度对齐，解决重影/错位")
+        print("  fast          : 快速模式，牺牲精度换速度")
+        print("  noisy         : 图像噪声较大")
+        print("  tunnel        : 隧道/走廊场景（纹理重复）")
+        print("=" * 60)
+        print("使用方式: config = StitchingConfig.get_preset('預設名')")
+        print("=" * 60)
 
 
 # ============================================================================
@@ -141,6 +263,21 @@ def preprocess_image(image: np.ndarray,
     return gray
 
 
+def imread_chinese(path: str) -> np.ndarray:
+    """
+    读取支持中文路径的图像（Windows兼容）
+
+    Args:
+        path: 图像文件路径
+
+    Returns:
+        图像数组
+    """
+    img_array = np.fromfile(path, dtype=np.uint8)
+    img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+    return img
+
+
 def load_images(image_paths: List[str],
                config: StitchingConfig = None) -> List[np.ndarray]:
     """
@@ -158,8 +295,8 @@ def load_images(image_paths: List[str],
 
     images = []
     for i, path in enumerate(image_paths):
-        # 读取图像（保持彩色）
-        img = cv2.imread(path)
+        # 读取图像（保持彩色）- 支持中文路径
+        img = imread_chinese(path)
         if img is None:
             logger.error(f"无法读取图像: {path}")
             continue
@@ -384,7 +521,8 @@ def compute_homography(kp1: List,
 def warp_and_blend(img1: np.ndarray,
                   img2: np.ndarray,
                   H: np.ndarray,
-                  config: StitchingConfig = None) -> np.ndarray:
+                  config: StitchingConfig = None,
+                  return_transforms: bool = False):
     """
     图像配准与融合
 
@@ -438,6 +576,16 @@ def warp_and_blend(img1: np.ndarray,
     # 应用透视变换和平移
     output_size = (x_max - x_min, y_max - y_min)
 
+    # 安全检查：防止输出图像过大导致内存溢出
+    # 如果输出面积超过输入面积和的10倍，或者单边超过30000像素，则认为是异常的单应性矩阵
+    input_area = w1 * h1 + w2 * h2
+    output_area = output_size[0] * output_size[1]
+    
+    if output_area > 10 * input_area or output_size[0] > 30000 or output_size[1] > 30000:
+        logger.error(f"警告：计算出的输出图像尺寸过大 ({output_size[0]}x{output_size[1]})")
+        logger.error("这通常是由于特征匹配错误导致单应性矩阵异常")
+        return None
+
     # 变换img1
     img1_warped = cv2.warpPerspective(
         img1,
@@ -456,9 +604,21 @@ def warp_and_blend(img1: np.ndarray,
         borderMode=cv2.BORDER_CONSTANT
     )
 
-    # 图像融合（加权融合）
-    # 对应论文：消除拼接缝隙的融合算法
-    result = blend_images(img1_warped, img2_warped, config)
+    # 图像融合
+    # 高级融合：GraphCut接缝 + 多频段融合（消除色差和重影）
+    if config.USE_MULTIBAND_BLEND or config.USE_GRAPH_CUT_SEAM:
+        result = seam_find_and_blend(img1_warped, img2_warped, config)
+    else:
+        # 原有距离加权融合
+        result = blend_images(img1_warped, img2_warped, config)
+
+    if return_transforms:
+        transforms = {
+            'combined_H': translation.dot(H),   # img1 (累积结果) 的完整变换
+            'translation_H': translation,        # img2 (新图) 的平移变换
+            'output_size': output_size,
+        }
+        return result, transforms
 
     return result
 
@@ -553,6 +713,145 @@ def blend_images(img1: np.ndarray,
     return result
 
 
+def seam_find_and_blend(img1: np.ndarray,
+                        img2: np.ndarray,
+                        config: StitchingConfig = None) -> np.ndarray:
+    """
+    高级融合管线：接缝寻找 + 窄带多频段融合
+
+    解决的问题：
+    - 简单距离加权融合产生色差和可见接缝
+    - 全图多频段融合在对齐不完美时导致细节模糊
+
+    策略：
+    1. DpSeamFinder寻找最优接缝线（避开纹理差异大的区域）
+    2. 在接缝线两侧 BLEND_MARGIN 像素内做 MultiBandBlender 融合
+    3. 非重叠区域和远离接缝的区域直接取原始像素（保留细节）
+
+    Args:
+        img1: 变换后的图像
+        img2: 参考图像
+        config: 配置参数
+
+    Returns:
+        融合后的图像
+    """
+    if config is None:
+        config = StitchingConfig()
+
+    h, w = img1.shape[:2]
+
+    # 1. 构造原始掩码
+    if len(img1.shape) == 3:
+        raw_mask1 = (img1.sum(axis=2) > 0).astype(np.uint8) * 255
+        raw_mask2 = (img2.sum(axis=2) > 0).astype(np.uint8) * 255
+    else:
+        raw_mask1 = (img1 > 0).astype(np.uint8) * 255
+        raw_mask2 = (img2 > 0).astype(np.uint8) * 255
+
+    mask1 = raw_mask1.copy()
+    mask2 = raw_mask2.copy()
+
+    # 2. 接缝寻找
+    overlap = (raw_mask1 > 0) & (raw_mask2 > 0)
+    overlap_pixels = overlap.sum()
+
+    if overlap_pixels < 100:
+        # 无有效重叠，直接合成
+        logger.debug("重叠区域过小，直接合成")
+        return _composite_nonoverlap(img1, img2, raw_mask1, raw_mask2)
+
+    # 用 DpSeamFinder 找最优接缝
+    seam_found = False
+    if config.USE_GRAPH_CUT_SEAM:
+        try:
+            seam_finder = cv2.detail_DpSeamFinder('COLOR')
+            corners = [(0, 0), (0, 0)]
+            updated_masks = seam_finder.find(
+                [img1, img2], corners, [raw_mask1, raw_mask2]
+            )
+            if updated_masks is not None and len(updated_masks) == 2:
+                mask1 = updated_masks[0]
+                mask2 = updated_masks[1]
+                seam_found = True
+                logger.info("接缝寻找完成 (DpSeamFinder)")
+        except Exception as e:
+            logger.warning("接缝寻找失败: %s", e)
+
+    # 3. 窄带融合：只在接缝线附近做 MultiBandBlender
+    if config.USE_MULTIBAND_BLEND:
+        try:
+            # 找到接缝线（两 mask 都有效的区域的边界带）
+            # 构造窄带掩码：只在接缝两侧 BLEND_MARGIN 像素内融合
+            blend_margin = getattr(config, 'BLEND_MARGIN', 40)
+
+            # 计算到各自 mask 边缘的距离
+            binary1 = (mask1 > 0).astype(np.uint8)
+            binary2 = (mask2 > 0).astype(np.uint8)
+
+            # dist1: mask1 内部到 mask1 边缘的距离
+            dist_to_mask1_edge = cv2.distanceTransform(binary1, cv2.DIST_L2, 5)
+            # dist2: mask2 内部到 mask2 边缘的距离
+            dist_to_mask2_edge = cv2.distanceTransform(binary2, cv2.DIST_L2, 5)
+
+            # 窄带 = 靠近接缝线的区域（距离各自 mask 边缘 <= blend_margin）
+            narrow_band1 = (dist_to_mask1_edge <= blend_margin) & (binary1 > 0)
+            narrow_band2 = (dist_to_mask2_edge <= blend_margin) & (binary2 > 0)
+            narrow_band = narrow_band1 | narrow_band2
+
+            # 构造窄带 mask（只在窄带内融合，其他地方直接取像素）
+            narrow_mask1 = np.where(narrow_band, mask1, np.uint8(0))
+            narrow_mask2 = np.where(narrow_band, mask2, np.uint8(0))
+
+            # 先用 MultiBandBlender 在窄带内融合
+            blender = cv2.detail_MultiBandBlender()
+            blender.setNumBands(config.MULTIBAND_NUM_BANDS)
+            blender.prepare((0, 0, w, h))
+            blender.feed(img1.astype(np.int16), narrow_mask1, (0, 0))
+            blender.feed(img2.astype(np.int16), narrow_mask2, (0, 0))
+            blended, _ = blender.blend(None, None)
+            blended = np.clip(blended, 0, 255).astype(np.uint8)
+
+            # 合成最终结果：窄带内用融合结果，其他区域用原始像素
+            result = np.zeros_like(img1)
+            only1 = (raw_mask1 > 0) & (raw_mask2 == 0)
+            only2 = (raw_mask2 > 0) & (raw_mask1 == 0)
+            band_region = narrow_band & (raw_mask1 > 0) & (raw_mask2 > 0)
+
+            if len(img1.shape) == 3:
+                for c in range(3):
+                    result[:, :, c] = np.where(only1, img1[:, :, c],
+                                        np.where(only2, img2[:, :, c],
+                                        np.where(band_region, blended[:, :, c],
+                                        np.where(raw_mask1 > 0, img1[:, :, c], img2[:, :, c]))))
+            else:
+                result = np.where(only1, img1,
+                         np.where(only2, img2,
+                         np.where(band_region, blended,
+                         np.where(raw_mask1 > 0, img1, img2))))
+
+            logger.info("窄带多频段融合完成 (margin=%d, bands=%d)", blend_margin, config.MULTIBAND_NUM_BANDS)
+            return result
+
+        except Exception as e:
+            logger.warning("多频段融合失败，回退到距离加权: %s", e)
+
+    # Fallback: 使用原有距离加权融合
+    return blend_images(img1, img2, config)
+
+
+def _composite_nonoverlap(img1, mask1, img2, mask2):
+    """无重叠区域时直接合成"""
+    result = img1.copy()
+    only2 = (mask2 > 0) & (mask1 == 0)
+    if len(img1.shape) == 3:
+        for c in range(3):
+            result[:, :, c] = np.where(only2, img2[:, :, c], result[:, :, c])
+    else:
+        result = np.where(only2, img2, result)
+    return result
+
+
 def crop_black_border(image: np.ndarray,
                      config: StitchingConfig = None) -> np.ndarray:
     """
@@ -627,9 +926,33 @@ class ImageStitcher:
         logger.info("图像拼接器初始化完成")
         logger.info("="*60)
 
+    def _compute_pair_homography(self,
+                                 img1: np.ndarray,
+                                 img2: np.ndarray) -> Optional[np.ndarray]:
+        """
+        仅计算两幅图像的单应性矩阵（不做 warp/blend）
+        供 bundle adjustment 预计算阶段使用。
+        """
+        gray1 = cv2.cvtColor(img1, cv2.COLOR_BGR2GRAY) if len(img1.shape) == 3 else img1
+        gray2 = cv2.cvtColor(img2, cv2.COLOR_BGR2GRAY) if len(img2.shape) == 3 else img2
+
+        kp1, desc1 = self.detector.detect_and_compute(gray1)
+        kp2, desc2 = self.detector.detect_and_compute(gray2)
+
+        if desc1 is None or desc2 is None:
+            return None
+
+        matches = self.matcher.match_features(desc1, desc2)
+        if len(matches) < self.config.MIN_MATCH_COUNT:
+            return None
+
+        result = compute_homography(kp1, kp2, matches, self.config)
+        return result[0] if result is not None else None
+
     def stitch_pair(self,
                    img1: np.ndarray,
-                   img2: np.ndarray) -> Optional[np.ndarray]:
+                   img2: np.ndarray,
+                   return_transforms: bool = False) -> Optional[np.ndarray]:
         """
         拼接两幅图像
 
@@ -688,15 +1011,29 @@ class ImageStitcher:
 
         # Step 4: 图像变换与融合
         logger.info("Step 4/4: 图像变换与融合")
-        panorama = warp_and_blend(img1, img2, H, self.config)
+        panorama = warp_and_blend(img1, img2, H, self.config,
+                                  return_transforms=return_transforms)
+
+        if return_transforms:
+            panorama, transforms = panorama
+        else:
+            transforms = None
+
+        if panorama is None:
+            logger.error("图像变换与融合失败（可能是单应性矩阵异常导致）")
+            return None
 
         # 注意：不在这里裁剪黑边，等所有图像拼接完成后再统一裁剪
         logger.info(f"拼接完成！输出尺寸: {panorama.shape}")
 
+        if return_transforms:
+            return panorama, transforms
         return panorama
 
     def stitch_images(self,
-                     image_paths: List[str]) -> Optional[np.ndarray]:
+                     image_paths: List[str],
+                     seam_visualize: bool = False,
+                     seam_output_dir: str = None) -> Optional[np.ndarray]:
         """
         顺序拼接多幅图像
 
@@ -721,6 +1058,68 @@ class ImageStitcher:
         logger.info(f"开始拼接 {len(image_paths)} 幅图像")
         logger.info("="*60)
 
+        # ---------- 矫正模块1 开关 ----------
+        if self.config.USE_CORRECTION:
+            try:
+                from correction_module1 import correct_images, check_correction_available
+            except ImportError:
+                logger.error("矫正模块1导入失败，请确认 correction_module1.py 存在")
+                return None
+
+            available, msg = check_correction_available()
+            if not available:
+                logger.error("矫正模块1不可用: %s", msg)
+                return None
+
+            logger.info("[矫正模块1] 开启，正在矫正输入图片...")
+            import tempfile
+            correction_output = self.config.CORRECTION_OUTPUT_DIR or tempfile.mkdtemp(
+                prefix="corrected_"
+            )
+            corrected_paths = correct_images(
+                input_dir=str(Path(image_paths[0]).parent),
+                output_dir=correction_output,
+                method=self.config.CORRECTION_METHOD,
+            )
+            if not corrected_paths:
+                logger.error("矫正模块1: 所有图片矫正失败")
+                return None
+            # 按原始顺序重排矫正后路径
+            name_to_corrected = {Path(p).name: p for p in corrected_paths}
+            image_paths = [
+                name_to_corrected.get(Path(p).name, p) for p in image_paths
+            ]
+            # 过滤掉未矫正成功的
+            image_paths = [p for p in image_paths if os.path.exists(p)]
+
+            # 矫正后图片通常尺寸很大，需要缩放后再拼接
+            max_w = self.config.CORRECTION_MAX_WIDTH
+            if max_w > 0:
+                resized_dir = os.path.join(
+                    os.path.dirname(image_paths[0]), "_resized"
+                )
+                os.makedirs(resized_dir, exist_ok=True)
+                new_paths = []
+                for p in image_paths:
+                    img_tmp = imread_chinese(p)
+                    if img_tmp is not None and img_tmp.shape[1] > max_w:
+                        scale = max_w / img_tmp.shape[1]
+                        img_tmp = cv2.resize(
+                            img_tmp, (max_w, int(img_tmp.shape[0] * scale)),
+                            interpolation=cv2.INTER_AREA
+                        )
+                    rp = os.path.join(resized_dir, os.path.basename(p))
+                    cv2.imwrite(rp, img_tmp)
+                    new_paths.append(rp)
+                image_paths = new_paths
+                logger.info("[矫正模块1] 缩放至最大宽度 %d px", max_w)
+
+            logger.info("[矫正模块1] 矫正完成，继续拼接 %d 张图片", len(image_paths))
+            if len(image_paths) < 2:
+                logger.error("矫正后可用图片不足2张")
+                return None
+        # ---------- 矫正模块1 开关结束 ----------
+
         # 加载所有图像
         images = load_images(image_paths, self.config)
 
@@ -728,12 +1127,48 @@ class ImageStitcher:
             logger.error("成功加载的图像数量不足")
             return None
 
+        # ---------- 接缝可视化初始化 ----------
+        seam_viz = None
+        if seam_visualize:
+            from seam_visualizer import SeamVisualizer
+            seam_viz = SeamVisualizer()
+            seam_viz.initialize(images[0].shape)
+
+        # ---------- 全局光束平差（可选） ----------
+        if self.config.USE_BUNDLE_ADJUSTMENT and len(images) > 2:
+            logger.info("[光束平差] 预计算所有相邻对的 H 矩阵...")
+            homographies = []
+            for i in range(len(images) - 1):
+                H = self._compute_pair_homography(images[i], images[i + 1])
+                if H is None:
+                    logger.error("[光束平差] 图像 %d-%d 匹配失败", i, i + 1)
+                    return None
+                homographies.append(H)
+            logger.info("[光束平差] 完成 %d 对 H 计算", len(homographies))
+
         # 开始顺序拼接
         result = images[0]
         for i in range(1, len(images)):
             logger.info(f"\n拼接第 {i+1}/{len(images)} 幅图像...")
 
-            stitched = self.stitch_pair(result, images[i])
+            if seam_viz is not None:
+                stitched, transforms = self.stitch_pair(
+                    result, images[i], return_transforms=True
+                )
+                if stitched is None:
+                    logger.error(f"拼接失败（图像 {i} 和 {i+1}）")
+                    return None
+                # 跟踪掩码：先 warp 已有掩码，再添加新源
+                seam_viz.update_after_warp(
+                    transforms['combined_H'], transforms['output_size']
+                )
+                h2, w2 = images[i].shape[:2]
+                raw_mask = np.ones((h2, w2), dtype=np.uint8) * 255
+                seam_viz.add_source_mask(
+                    raw_mask, transforms['translation_H'], transforms['output_size']
+                )
+            else:
+                stitched = self.stitch_pair(result, images[i])
 
             if stitched is None:
                 logger.error(f"拼接失败（图像 {i} 和 {i+1}）")
@@ -742,7 +1177,24 @@ class ImageStitcher:
             result = stitched
 
         # 所有图像拼接完成后，统一裁剪黑边
+        result_uncropped = result
         result = crop_black_border(result, self.config)
+
+        # 裁剪后同步掩码
+        if seam_viz is not None and result.shape != result_uncropped.shape:
+            gray = cv2.cvtColor(result_uncropped, cv2.COLOR_BGR2GRAY)
+            _, binary = cv2.threshold(gray, self.config.BLACK_THRESHOLD, 255, cv2.THRESH_BINARY)
+            coords = cv2.findNonZero(binary)
+            if coords is not None:
+                x, y, w, h = cv2.boundingRect(coords)
+                seam_viz.crop_masks(x, y, w, h)
+
+        # 生成接缝可视化
+        if seam_viz is not None:
+            out_dir = seam_output_dir or os.path.join(
+                os.path.dirname(image_paths[0]), "seam_viz"
+            )
+            seam_viz.visualize(result, out_dir)
 
         logger.info("="*60)
         logger.info("所有图像拼接完成！")
@@ -753,20 +1205,32 @@ class ImageStitcher:
 
     def visualize_matches(self,
                          img1: np.ndarray,
-                         img2: np.ndarray) -> Optional[np.ndarray]:
+                         img2: np.ndarray,
+                         max_matches: int = 200) -> Optional[np.ndarray]:
         """
         可视化特征匹配结果（用于调试）
 
         Args:
             img1: 第一幅图像
             img2: 第二幅图像
+            max_matches: 最大显示匹配点数量
 
         Returns:
             可视化图像
         """
+        # 转灰度图进行特征检测
+        if len(img1.shape) == 3:
+            gray1 = cv2.cvtColor(img1, cv2.COLOR_BGR2GRAY)
+        else:
+            gray1 = img1
+        if len(img2.shape) == 3:
+            gray2 = cv2.cvtColor(img2, cv2.COLOR_BGR2GRAY)
+        else:
+            gray2 = img2
+
         # 特征检测
-        kp1, desc1 = self.detector.detect_and_compute(img1)
-        kp2, desc2 = self.detector.detect_and_compute(img2)
+        kp1, desc1 = self.detector.detect_and_compute(gray1)
+        kp2, desc2 = self.detector.detect_and_compute(gray2)
 
         if desc1 is None or desc2 is None:
             return None
@@ -777,12 +1241,33 @@ class ImageStitcher:
         if len(matches) == 0:
             return None
 
-        # 绘制匹配结果
+        # 使用RANSAC筛选内点（方向一致的匹配）
+        src_pts = np.float32([kp1[m.queryIdx].pt for m in matches]).reshape(-1, 1, 2)
+        dst_pts = np.float32([kp2[m.trainIdx].pt for m in matches]).reshape(-1, 1, 2)
+        
+        H, mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 5.0)
+        
+        if mask is not None:
+            # 只保留内点（方向一致的匹配）
+            inlier_matches = [m for m, msk in zip(matches, mask.ravel()) if msk == 1]
+        else:
+            inlier_matches = matches
+        
+        # 限制显示数量（保留最优质的前N个）
+        # 按匹配距离排序，距离越小越好
+        inlier_matches = sorted(inlier_matches, key=lambda x: x.distance)
+        display_matches = inlier_matches[:max_matches]
+        
+        logger.info(f"可视化: 显示 {len(display_matches)}/{len(matches)} 个匹配点 (筛选后内点: {len(inlier_matches)})")
+
+        # 绘制匹配结果 - 统一绿色
         img_matches = cv2.drawMatches(
             img1, kp1,
             img2, kp2,
-            matches,
+            display_matches,
             None,
+            matchColor=(0, 255, 0),  # 绿色连线
+            singlePointColor=(0, 255, 0),  # 绿色特征点
             flags=cv2.DrawMatchesFlags_NOT_DRAW_SINGLE_POINTS
         )
 

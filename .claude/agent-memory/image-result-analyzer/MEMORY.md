@@ -1,0 +1,2 @@
+- [User Role](user_role.md) - Graduate student, tunnel lining stitching thesis project
+- [Stitching Quality Issues](project_stitching_quality.md) - Known quality issues and root causes in stitching pipeline

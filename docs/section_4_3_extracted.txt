@@ -1,0 +1,132 @@
+
+===== 第 102 页 =====
+中南大学硕士学位论文                                                 参考文献 
+93 
+[28] 王华夏. 高速铁路隧道衬砌裂缝图像快速采集系统研究 [D]. 成都: 西南交
+通大学, 2013. 
+[29] 白彪. 地铁隧道表面图像裂缝识别算法研究 [D]. 北京: 北京交通大学, 
+2015. 
+[30] 唐钱龙, 谭园, 彭立敏, 等. 基于数字图像技术的隧道衬砌裂缝识别方法研
+究 [J]. 铁道科学与工程学报, 2019,16(12):3041-3049. 
+[31] WU X, Sahoo D, HOI S. Recent advances in deep learning for object detection [J]. 
+Neurocomputing, 2020, 396: 39-64. 
+[32] LECUN Y, BOTTOU L. Gradient-based learning applied to document recognition 
+[J]. Proceedings of the IEEE, 1998, 86(11): 2278-2324. 
+[33] KRIZHEVSKY A, SUTSKEVER I, HINTON G. ImageNet classification with 
+deep convolutional neural networks [C] // Proceedings of the International 
+Conference on Neural Information Processing Systems, Lake Tahoe, Nevada, 
+USA, 2012. 
+[34] SIMONYAN K, ZISSERMAN A. Very deep convolutional networks for large-
+scale image recognition [J/OL]. arXiv preprint: arXiv.1409.1556, 2014. 
+[35] SZEGEDY C, VANHOUCKE V, IOFFE S, et al. Rethinking the Inception 
+Architecture for computer vision [C] // 2016 IEEE Conference on Computer 
+Vision and Pattern Recognition (CVPR), IEEE, Seattle, Washington, USA, 2016: 
+2818-2826. 
+[36] HE K, ZHANG X, REN S, et al. Deep residual learning for image recognition [C] 
+// 2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 
+Seattle, Washington, USA, 2016: 770-778. 
+[37] RONNEBERGER O, FISCHER P, BROX T. U-Net: Convolutional networks for 
+biomedical image segmentation [C] // 18th International Conference on Medical 
+Image Computing and Computer-Assisted Intervention (MICCAI), Munich, 
+Germany, 2015, 9351: 234-241. 
+[38] LONG J, SHELHAMER E, DARRELL T. Fully convolutional networks for 
+semantic segmentation [J]. IEEE Transactions on Pattern Analysis and Machine 
+Intelligence, 2015, 39(4): 640-651. 
+[39] ZHAO H, SHI J, QI X, et al. Pyramid scene parsing network [C] //2017 IEEE 
+Conference on Computer Vision and Pattern Recognition (CVPR), Honolulu, 
+Hawaii, USA, 2017: 3630-3639. 
+[40] CHEN L C, PAPANDREOU G, KOKKINOS I, et al. Deep Lab: semantic image 
+
+
+
+===== 第 104 页 =====
+中南大学硕士学位论文                                                 参考文献 
+95 
+Infrastructure Engineering, 2018, 33(8): 638-654. 
+[53] 黄宏伟, 李庆桐. 基于深度学习的盾构隧道渗漏水病害图像识别 [J]. 岩石
+力学与工程学报, 2017, 36(12): 2861-2871. 
+[54] LI S, ZHAO X, ZHOU G. Automatic pixel-level multiple damage detection of 
+concrete structure using fully convolutional network [J]. Computer-Aided Civil 
+and Infrastructure Engineering, 2019, 34(7): 616-634. 
+[55] GAO X, JIAN M, HU M, et al. Faster multi-defect detection system in shield 
+tunnel using combination of FCN and faster RCNN [J]. Advances in Structural 
+Engineering, 2019, 22(13): 2907-2921. 
+[56] 薛亚东, 李宜城. 基于深度学习的盾构隧道衬砌病害识别方法 [J]. 湖南大
+学学报(自然科学版), 2018, 45(3): 100-109. 
+[57] 董亚楠. 基于深度学习的隧道衬砌结构多病害智能识别 [D]. 济南: 山东大
+学, 2020. 
+[58] 柴雪松, 朱兴永, 李健超, 等. 基于深度卷积神经网络的隧道衬砌裂缝识别
+算法 [J]. 铁道建筑, 2018,58(6):60-65. 
+[59] ZHOU Z, ZHANG J, GONG C. Automatic detection method of tunnel liningmulti- 
+defects via an enhanced You Only Look Once network [J/OL]. Computer-Aided 
+Civil and Infrastructure Engineering, 2022, DOI:10.1111/mice.12836. 
+[60] REN Y, HUANG J, HONG Z, et al. Image-based concrete crack detection in 
+tunnels using deep fully convolutional networks [J]. Construction and Building 
+Materials, 2019, 234:1-12. 
+[61] SONG Q, WU Y, XIN X, et al. Real-time tunnel crack analysis system via deep 
+learning [J]. IEEE Access, 2019, 7: 64186-64197. 
+[62] LIAO J, YUE Y, ZHANG D, et al. Automatic tunnel crack inspection using and 
+efficient mobile imaging module and a lightweight CNN [J/OL]. IEEE 
+Transactions on Intelligent Transportation Systems, 2022, DOI:10.1109/TITS. 
+2021.3138428. 
+[63] 王烽人. 隧道渗漏红外特征识别与提取技术研究 [D]. 武汉: 华中科技大学, 
+2018. 
+[64] 折昌美. 地铁隧道复杂裂缝病害的图像识别算法研究 [D]. 北京: 北京交通
+大学, 2019. 
+[65] 闫旭. 基于深度学习的隧道衬砌损伤快速检测与处治分析 [D]. 大连: 大连
+理工大学, 2020. 
+[66] 查焕奕. 基于ResNet模型的隧道围岩云分级系统开发 [D]. 长沙: 长沙理工
+
+
+
+===== 第 106 页 =====
+中南大学硕士学位论文                                                 参考文献 
+97 
+IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), 
+Honolulu, Hawaii, USA, 2017:6517-6525. 
+[81] REDMON J, FARHADI A. YOLOv3: An incremental improvement [J/OL]. arXiv 
+preprint: arXiv1804.02767, 2018. 
+[82] HINTON G E, SALAKHUTDINOV R R. Reducing the dimensionality of data 
+with neural networks [J]. Science, 2006, 313(5786): 504-507. 
+[83] LOWE D G. Distinctive image features from scale-Invariant keypoints [J]. 
+International Journal of Computer Vision, 2004, 60(2): 91-110. 
+[84] BAY H, Tuytelaars T, Gool L V. SURF: Speeded up robust features [C] // 9th 
+European Conference on Computer Vision, 2006, 3951(Part I): 404-417. 
+[85] REN Y, HUANG J. CrackSegNet [EB/OL]. https://github.com/Arenops/Crack 
+SegNet. 
+[86] LIAO J. Link Crack [EB/OL]. https://github.com/urban-informatics/LinkCrack. 
+[87] ÖZGENEL Ç F. Concrete crack images for classification [EB/OL]. 
+https://data.men deley.com/datasets/5y9wdsg2zt/2. 
+[88] CUI L, Qi Z, et al. Pavement distress detection using random decision forests [C] 
+// 2nd International Conference on Data Science (ICDS), Sydney, Australia, 2015, 
+9208: 95-102. 
+[89] YONG S, CUI L, QI Z, et al. Automatic road crack detection using random 
+structured forests [J]. IEEE Transactions on Intelligent Transportation Systems, 
+2016, 17(12): 3434-3445. 
+[90] LEI Z, YANG F, ZHANG D, et al. Road crack detection using deep convolutional 
+neural network [C] // 23rd IEEE International Conference on Image Processing 
+(ICIP), Phoenix, Arizona, USA, 2016: 3708-3712. 
+[91] YANG F, ZHANG L, YU S, et al. Feature pyramid and hierarchical boosting 
+network for pavement crack detection [J]. IEEE Transactions on Intelligent 
+Transportation Systems, 2019, 21(4): 1525-1535. 
+[92] DORAFSHAN S, MAGUIRE M, HOFFER N. Challenges in bridge inspection 
+using small unmanned aerial systems: results and lessons learned [C] // 
+International Conference on Unmanned Aircraft Systems (ICUAS), Miami, 
+Florida, USA, 2017:1722-1730.  
+[93] 周颖, 刘彤. 基于计算机视觉的混凝土裂缝识别[J]. 同济大学学报(自然科
+学版), 2019,47(9):1277-1285. 
+[94] 张伟光, 钟靖涛, 于建新, 等. 基于机器学习和图像处理的路面裂缝检测技
+
+
+
+===== 第 107 页 =====
+中南大学硕士学位论文                                                 参考文献 
+98 
+术研究[J]. 中南大学学报(自然科学版), 2021,52(7):2402-2415. 
+[95] 刘彦均. 基于caffe双模型的路面裂缝识别算法研究 [D]. 西安: 长安大学, 
+2018. 
+[96] 陈湘生, 徐志豪, 包小华, 等. 中国隧道建设面临的若干挑战与技术突破 
+[J]. 中国公路学报, 2020,33(12):1-14. 
+ 
+
+
