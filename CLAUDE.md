@@ -2,7 +2,8 @@
 
 ## Project Overview
 复现论文《基于深度学习的隧道衬砌表观裂缝检测与定量评价方法》4.3节拼接算法。
-核心模块: image_stitching.py (SIFT+FLANN+RANSAC+加权融合)
+核心模块: image_stitching.py (SIFT+FLANN+RANSAC+高级融合)
+高级融合: DpSeamFinder接缝寻找 + MultiBandBlender多频段融合 (cv2.detail)
 
 ## Architecture
 - Language: Python 3.7+, OpenCV 4.5+
@@ -30,8 +31,15 @@
 - warp_and_blend 对异常单应性有保护: 输出面积>输入面积10倍或单边>30000px 视为匹配失败
 
 ### 配置预设
-- `StitchingConfig.get_preset('tunnel')` 适合隧道场景 (严格匹配 ratio=0.6, min_match=20)
-- 改进版进一步收紧: ratio=0.55, RANSAC reproj=2.0, 内点比例<15% 时警告
+- `StitchingConfig.get_preset('tunnel')` 开启全部高级功能 (多频段+接缝+光束平差)
+- `default` 开启多频段+接缝，关闭光束平差; `fast` 关闭全部高级功能
+
+### 高级融合管线 (cv2.detail)
+- `USE_MULTIBAND_BLEND=True` 启用 MultiBandBlender (Laplacian金字塔)，消除色差和接缝
+- `USE_GRAPH_CUT_SEAM=True` 启用 DpSeamFinder 接缝寻找（GraphCut在4.11有bug，降级为Dp）
+- `USE_BUNDLE_ADJUSTMENT=True` 全局光束平差（预计算所有H后再优化，消除累积误差）
+- 三个开关独立，任何一项失败自动降级到原有 blend_images()
+- GraphCutSeamFinder 在 OpenCV 4.11 有 assert 失败问题，已改用 DpSeamFinder
 
 ## 输出图片分析规则（强制）
 
